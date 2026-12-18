@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/lib/lang";
+import { applyBilling, billingConfigured, recurrente, siteUrl } from "@/lib/billing";
 import { isLang, LANG_COOKIE } from "@/lib/i18n";
 import { CATEGORIES, category, MAX_GOAL_PEOPLE, monthInfo, money, RELATIONSHIPS, todayISO, type Split } from "@/lib/monti";
 
@@ -265,10 +266,63 @@ export async function leaveGoal(goalId: string) {
   redirect("/metas");
 }
 
-/** A goal guest turns on the whole app. Payment is collected once billing opens; for now everyone joins as a founder. */
+/** A goal guest turns on the whole app. After onboarding they see the subscription screen. */
 export async function activateFullApp() {
-  const { supabase, user } = await session();
-  await supabase.from("profiles").update({ plan: "founding", onboarded: false }).eq("id", user.id).eq("plan", "guest");
+  const { supabase } = await session();
+  await supabase.rpc("activate_full_app");
   revalidatePath("/", "layout");
   redirect("/onboarding");
+}
+
+// ---------- Subscription (Recurrente) ----------
+
+/** Creates a Recurrente checkout for the chosen plan and sends the person to pay. */
+export async function startCheckout(formData: FormData) {
+  const { supabase, user } = await session();
+  const interval = formData.get("interval") === "year" ? "year" : "month";
+  const priceId = interval === "year" ? process.env.RECURRENTE_PRICE_YEARLY : process.env.RECURRENTE_PRICE_MONTHLY;
+  if (!billingConfigured() || !priceId) redirect("/suscripcion?error=config");
+
+  const base = await siteUrl();
+  const res = await recurrente<{ id?: string; checkout_url?: string }>("/checkouts", {
+    method: "POST",
+    body: {
+      items: [{ price_id: priceId, quantity: 1 }],
+      success_url: `${base}/suscripcion/volver`,
+      cancel_url: `${base}/suscripcion`,
+      metadata: { user_id: user.id, billing_interval: interval },
+    },
+  });
+  const checkoutId = res.data.id;
+  const url = res.data.checkout_url;
+  if (!res.ok || !checkoutId || !url) redirect("/suscripcion?error=checkout");
+
+  await supabase.from("billing_checkouts").insert({ checkout_id: checkoutId, user_id: user.id, billing_interval: interval });
+  redirect(url);
+}
+
+async function setCancelAtPeriodEnd(cancel: boolean) {
+  const { supabase, user } = await session();
+  const { data: profile } = await supabase.from("profiles").select("subscription_id, subscription_status").eq("id", user.id).single();
+  if (!profile?.subscription_id || profile.subscription_status === "none") return { error: "pending" as const };
+  const res = await recurrente(`/subscriptions/${encodeURIComponent(profile.subscription_id)}`, { method: "PUT", body: { cancel_at_period_end: cancel } });
+  if (!res.ok) return { error: "failed" as const };
+  await applyBilling({ subscriptionId: profile.subscription_id, status: profile.subscription_status === "past_due" ? "past_due" : "active", cancelAtPeriodEnd: cancel });
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+/** The membership stops renewing; access lasts until the period that is already paid ends. */
+export async function cancelSubscription() {
+  const { t } = await getT();
+  const res = await setCancelAtPeriodEnd(true);
+  if ("error" in res) return { error: res.error === "pending" ? t("Todavía estamos confirmando tu pago. Intenta en un minuto.") : t("No pudimos cancelar. Intenta de nuevo.") };
+  return { ok: true };
+}
+
+export async function resumeSubscription() {
+  const { t } = await getT();
+  const res = await setCancelAtPeriodEnd(false);
+  if ("error" in res) return { error: t("No pudimos reactivar. Intenta de nuevo.") };
+  return { ok: true };
 }

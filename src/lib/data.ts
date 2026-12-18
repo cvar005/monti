@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getLang } from "@/lib/lang";
+import { isEntitled } from "@/lib/pricing";
 import { CATEGORIES, monthInfo, todayISO, VARIABLE_CATEGORIES, type CategoryId, type Split } from "@/lib/monti";
 
 export type Profile = {
@@ -13,6 +14,11 @@ export type Profile = {
   split: Split;
   onboarded: boolean;
   plan: string;
+  subscription_status: "none" | "active" | "past_due" | "cancelled";
+  trial_ends_at: string | null;
+  subscription_id: string | null;
+  billing_interval: "month" | "year" | null;
+  cancel_at_period_end: boolean;
 };
 
 export type Transaction = {
@@ -36,8 +42,8 @@ export type Goal = {
   owner_share: number;
 };
 
-/** Signed-in user + profile. Sends visitors to /login and new users to /onboarding. */
-export const requireProfile = cache(async function requireProfile(allowNotOnboarded = false) {
+/** Signed-in user + profile. Sends visitors to /login, new users to /onboarding and people without a subscription or trial to /suscripcion. */
+export const requireProfile = cache(async function requireProfile(allowNotOnboarded = false, allowUnpaid = false) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -47,6 +53,7 @@ export const requireProfile = cache(async function requireProfile(allowNotOnboar
   const profile = data as Profile | null;
   if (!profile) redirect("/login");
   if (!profile.onboarded && !allowNotOnboarded) redirect("/onboarding");
+  if (profile.onboarded && !allowUnpaid && !isEntitled(profile)) redirect("/suscripcion");
   return { supabase, user, profile };
 });
 

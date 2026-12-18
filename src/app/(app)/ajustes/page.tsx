@@ -4,6 +4,8 @@ import { category } from "@/lib/monti";
 import { activateFullApp, deleteRule, signOut, updateProfile } from "@/app/actions";
 import { IconBack } from "@/components/Icons";
 import LangSwitch from "@/components/LangSwitch";
+import ManageSubscription from "./ManageSubscription";
+import { isTrialing, PLANS, trialDaysLeft } from "@/lib/pricing";
 import { getT } from "@/lib/lang";
 
 export default async function SettingsPage() {
@@ -25,6 +27,37 @@ export default async function SettingsPage() {
         <span className="small">{user.email}</span>
         <span className="pill good">{profile.plan === "guest" ? `👥 ${t("Invitado a metas")}` : `⛰️ ${t("Miembro fundador")}`}</span>
       </div>
+
+      {profile.plan !== "guest" && profile.subscription_status !== "none" && profile.subscription_status !== "cancelled" && (
+        <div className="card">
+          <div className="row">
+            <b>{t("Membresía")}</b>
+            <span className={`pill ${profile.subscription_status === "past_due" ? "warn" : "good"}`}>
+              {profile.subscription_status === "past_due" ? t("Pago pendiente") : t("Activa")}
+            </span>
+          </div>
+          <p className="small">
+            {profile.billing_interval === "year"
+              ? t("Plan anual: Q{n} al año.", { n: PLANS.year.amount })
+              : t("Plan mensual: Q{n} al mes.", { n: PLANS.month.amount })}
+          </p>
+          {profile.subscription_status === "past_due" && (
+            <div className="notice warn">{t("No pudimos cobrar tu tarjeta. Recurrente lo intentará de nuevo; si sigue fallando, la membresía se cancela.")}</div>
+          )}
+          {profile.cancel_at_period_end && (
+            <div className="notice warn">{t("Tu membresía no se renovará. Sigues con acceso hasta que termine el periodo pagado.")}</div>
+          )}
+          <ManageSubscription cancelAtPeriodEnd={profile.cancel_at_period_end} />
+        </div>
+      )}
+
+      {isTrialing(profile) && (
+        <div className="card">
+          <b>{t("Prueba gratis")}</b>
+          <p className="small">{t("Te quedan {n} días de prueba gratis.", { n: trialDaysLeft(profile) })}</p>
+          <Link className="btn" href="/suscripcion">{t("Suscribirme")}</Link>
+        </div>
+      )}
 
       {profile.plan === "guest" && (
         <form action={activateFullApp} className="card">

@@ -7,7 +7,8 @@ import { markAllReviewed } from "@/app/actions";
 import { getT } from "@/lib/lang";
 import { dateLocale } from "@/lib/i18n";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
+  const { suscrito } = await searchParams;
   const { t, lang } = await getT();
   const [s, g] = await Promise.all([getMonthSummary(), getGoalsWithProgress()]);
   const cur = s.profile.currency;
@@ -23,6 +24,8 @@ export default async function HomePage() {
           <div className="small" style={{ textTransform: "capitalize" }}>{dateLabel}</div>
         </div>
       </div>
+
+      {suscrito && <div className="notice good" role="status">{t("¡Listo! Tu membresía está activa. Gracias por apoyar a Monti.")}</div>}
 
       {s.totalBudget > 0 ? <PaceChart s={s} lang={lang} /> : (
         <div className="card"><b>{t("Arma tu presupuesto")}</b><Link className="btn" href="/presupuesto">{t("Ir a presupuesto")}</Link></div>

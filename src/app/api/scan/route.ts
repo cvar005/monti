@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { readReceipt } from "@/lib/receipt";
 import { getT } from "@/lib/lang";
+import { isEntitled } from "@/lib/pricing";
 import { ruleCategory, todayISO, USD_TO_GTQ } from "@/lib/monti";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -14,6 +15,15 @@ export async function POST(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: t("Inicia sesión para escanear.") }, { status: 401 });
+
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("currency, plan, subscription_status, trial_ends_at, cancel_at_period_end")
+    .eq("id", user.id)
+    .single();
+  if (!me || me.plan === "guest" || !isEntitled(me)) {
+    return NextResponse.json({ error: t("Activa tu membresía para escanear recibos.") }, { status: 402 });
+  }
 
   const form = await request.formData();
   const file = form.get("image");
@@ -36,11 +46,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: t("Eso no parece un recibo. Intenta con otra foto.") }, { status: 422 });
   }
 
-  const [{ data: profile }, { data: rules }] = await Promise.all([
-    supabase.from("profiles").select("currency").eq("id", user.id).single(),
-    supabase.from("rules").select("match, category"),
-  ]);
-  const currency = profile?.currency ?? "GTQ";
+  const { data: rules } = await supabase.from("rules").select("match, category");
+  const currency = me.currency ?? "GTQ";
 
   // Convert between quetzales and dollars at a fixed rate; other currencies are left for the user to fix
   let amount = reading.total;
