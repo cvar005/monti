@@ -25,7 +25,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </div>
       </div>
 
-      {suscrito && <div className="notice good" role="status">{t("¡Listo! Tu membresía está activa. Gracias por apoyar a Monti.")}</div>}
+      {suscrito && (
+        <div className="fact" role="status">
+          <b style={{ fontSize: 16 }}>{t("¡Listo! Tu membresía está activa.")}</b>
+          <span>{t("Desde hoy tus finanzas van a estar más en orden. Medir tu avance hace más probable que cumplas tus metas: lo comprobaron 138 experimentos con casi 20,000 personas.")}</span>
+          <span className="small">🔬 {t("Harkin y otros, Psychological Bulletin, 2016")}</span>
+        </div>
+      )}
 
       {s.totalBudget > 0 ? <PaceChart s={s} lang={lang} /> : (
         <div className="card"><b>{t("Arma tu presupuesto")}</b><Link className="btn" href="/presupuesto">{t("Ir a presupuesto")}</Link></div>

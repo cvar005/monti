@@ -329,5 +329,6 @@ export const EN: Record<string, string> = {
   "Todavía estamos confirmando tu pago. Intenta en un minuto.": "We're still confirming your payment. Try again in a minute.",
   "No pudimos cancelar. Intenta de nuevo.": "We couldn't cancel. Try again.",
   "No pudimos reactivar. Intenta de nuevo.": "We couldn't reactivate. Try again.",
-  "¡Listo! Tu membresía está activa. Gracias por apoyar a Monti.": "Done! Your membership is active. Thanks for supporting Monti.",
+  "¡Listo! Tu membresía está activa.": "Done! Your membership is active.",
+  "Desde hoy tus finanzas van a estar más en orden. Medir tu avance hace más probable que cumplas tus metas: lo comprobaron 138 experimentos con casi 20,000 personas.": "From today your finances will be more in order. Tracking your progress makes you more likely to reach your goals: 138 experiments with almost 20,000 people confirmed it.",
 };
